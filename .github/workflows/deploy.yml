@@ -1,0 +1,43 @@
+name: Deploy Website Chatbot to AWS Lambda
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ap-south-1
+
+      - name: Login to Amazon ECR
+        run: |
+          aws ecr get-login-password | docker login --username AWS --password-stdin 838993198759.dkr.ecr.ap-south-1.amazonaws.com
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and Push Docker Image
+        run: |
+          docker buildx build \
+            --platform linux/amd64 \
+            --provenance=false \
+            --push \
+            -t 838993198759.dkr.ecr.ap-south-1.amazonaws.com/websiteaichatbot:latest .
+
+      - name: Update Lambda Function
+        run: |
+          aws lambda update-function-code \
+            --function-name websiteaichatbot \
+            --image-uri 838993198759.dkr.ecr.ap-south-1.amazonaws.com/websiteaichatbot:latest
